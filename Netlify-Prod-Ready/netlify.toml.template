@@ -1,0 +1,66 @@
+# netlify.toml — Vite SPA starting point. Place at the REPO ROOT.
+#
+# Adapt before using:
+#   - `publish`: dist (Vite/Astro), build (CRA). Leave unset for Next.js/SvelteKit.
+#   - Delete the [[redirects]] block for multi-page static sites and Next.js.
+#   - Edit the CSP origin list to match what this site actually loads.
+#
+# Do NOT also create public/_redirects or public/_headers — those are processed
+# BEFORE this file and will silently win.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Pin to the LTS major you build with locally.
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--no-audit --no-fund"
+  # Never set NODE_ENV = "production" here — npm skips devDependencies and the
+  # build fails with "vite: not found".
+
+# --- Redirects -------------------------------------------------------------
+# Client-side router fallback. status 200 = rewrite (URL preserved).
+# MUST be the last redirect rule: Netlify applies the first match.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# --- Headers ---------------------------------------------------------------
+# Headers here are GLOBAL; Netlify cannot scope them per deploy context.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+    # Audit every external origin before enabling this. A missing origin fails
+    # silently in production with only a console error.
+    #   'unsafe-inline' in style-src is required by framer-motion / GSAP.
+    #   Add analytics to script-src + connect-src, embeds to frame-src,
+    #   webfonts to style-src + font-src, remote images to img-src.
+    Content-Security-Policy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; upgrade-insecure-requests"
+
+# Fingerprinted bundles — content at a given URL can never change.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# index.html is not fingerprinted. Caching it strands users on a shell that
+# points at bundle hashes the next deploy deletes.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# --- Deploy contexts -------------------------------------------------------
+# Keep preview/branch URLs out of search results. Done via the build command
+# because headers cannot be context-scoped.
+[context.deploy-preview]
+  command = "npm run build && printf 'User-agent: *\\nDisallow: /\\n' > dist/robots.txt"
+
+[context.branch-deploy]
+  command = "npm run build && printf 'User-agent: *\\nDisallow: /\\n' > dist/robots.txt"
